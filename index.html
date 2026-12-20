@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ROBCO CHAT-LINK // ОПИТУВАННЯ</title>
+  <style>
+    :root {
+      --bg: #040805;
+      --panel: #071009;
+      --sys-bg: #0b1a0e;
+      --user-bg: #112b16;
+      --fg: #39ff7a;
+      --fg-dim: #1d9e48;
+      --fg-bright: #a8ffc3;
+      --border: #1b6b35;
+      --err: #ff6b6b;
+      --glow: 0 0 8px rgba(57, 255, 122, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Courier New", Courier, Consolas, monospace;
+      overflow: hidden;
+    }
+
+    /* CRT сканлайни */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+      z-index: 20;
+    }
+
+    .app {
+      height: 100dvh;
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      box-shadow: 0 0 40px rgba(57, 255, 122, 0.08);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #050c06;
+      font-size: 12px;
+      color: var(--fg-bright);
+      text-shadow: var(--glow);
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .status {
+      color: var(--fg-dim);
+      font-size: 11px;
+    }
+
+    .share-btn {
+      background: transparent;
+      color: var(--fg);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .share-btn:hover {
+      background: rgba(57, 255, 122, 0.14);
+      border-color: var(--fg);
+    }
+
+    .chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      max-width: 92%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      line-height: 1.45;
+      font-size: 15px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      text-shadow: var(--glow);
+    }
+
+    .msg.sys {
+      align-self: flex-start;
+      background: var(--sys-bg);
+      border-left: 3px solid var(--fg);
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user-bg);
+      border-right: 3px solid var(--fg-bright);
+      color: var(--fg-bright);
+    }
+
+    .msg.err {
+      border-color: var(--err);
+      border-left: 3px solid var(--err);
+      color: var(--err);
+      text-shadow: none;
+    }
+
+    .meta {
+      font-size: 10px;
+      color: var(--fg-dim);
+      margin-bottom: 5px;
+      letter-spacing: 0.04em;
+    }
+
+    .opts {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .opt-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(5, 12, 6, 0.85);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 11px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .opt-btn:hover:not(:disabled),
+    .opt-btn:active:not(:disabled) {
+      background: rgba(57, 255, 122, 0.16);
+      border-color: var(--fg);
+      color: var(--fg-bright);
+    }
+
+    .opt-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--fg-dim);
+    }
+
+    .input-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: #040a05;
+      flex-shrink: 0;
+    }
+
+    .prefix {
+      color: var(--fg-bright);
+      font-weight: bold;
+      user-select: none;
+    }
+
+    #cmdInput {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--fg-bright);
+      font-family: inherit;
+      font-size: 16px;
+      padding: 6px 2px;
+      text-shadow: var(--glow);
+    }
+
+    #cmdSend {
+      background: rgba(57, 255, 122, 0.14);
+      color: var(--fg-bright);
+      border: 1px solid var(--fg);
+      border-radius: 4px;
+      padding: 8px 13px;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    #cmdSend:disabled, #cmdInput:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span>ROBCO CHAT-LINK // ОПИТУВАННЯ</span>
+        <span class="status" id="statusTag">ІНІЦІАЛІЗАЦІЯ...</span>
+      </div>
+      <button type="button" class="share-btn" id="copyLinkBtn">ПОСИЛАННЯ</button>
+    </header>
+
+    <main class="chat" id="chat" aria-live="polite"></main>
+
+    <form class="input-bar" id="cmdForm">
+      <span class="prefix">&gt;</span>
+      <input
+        id="cmdInput"
+        type="text"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        placeholder="Введіть повідомлення..."
+      />
+      <button type="submit" id="cmdSend">SEND</button>
+    </form>
+  </div>
+
+  <script>
+    // 1. ВСТАВ СВІЙ ENDPOINT FORMSPREE (наприклад, https://formspree.io/f/xxxxxx)
+    const FORMSPREE_ENDPOINT = "https://formspree.io/f/maejpnpo";
+    // Запасна пошта для mailto
+    const FALLBACK_EMAIL = "your-email@example.com";
+
+    // Швидкість друку (мс на символ)
+    const TYPE_DELAY = 9;
+
+    const CRITERIA_NAMES = {
+      persistence: "Критерій 1: Стійкість до рутини й дискомфорту",
+      drive: "Критерій 2: Внутрішній драйв і потік",
+      autonomy: "Критерій 3: Зріла автономність і відповідальність",
+      alignment: "Критерій 4: Керована ініціатива та прийняття «ні»"
+    };
+
+    const QUESTION_BANK = [
+      // K1: persistence (10)
+      { id: "Q1", c: "persistence", prompts: [
+        "Підготовка виявилася вдвічі нуднішою й довшою, ніж обіцяли. Твоя реакція?",
+        "Замість драйву — довгі таблиці й рутина. Як дієш?",
+        "Обсяг дрібної роботи виріс удвічі, а інтерес упав. Що робиш?"
+      ], opts: [
+        ["Кидаю, бо не на це підписувався.", -2],
+        ["Працюю через злість і постійно нию.", -1],
+        ["Роблю мінімум, щоб просто дотягнути.", 0],
+        ["Ділю на шматки й доводжу до кінця.", 1],
+        ["Спокійно закриваю рутину заради результату.", 2]
+      ]},
+      { id: "Q2", c: "persistence", prompts: [
+        "Перший драйв зник, залишилися таблиці й узгодження.",
+        "Новизна минула, попереду монотонна підготовка. Твій крок?",
+        "Ентузіазм спав, залишилась «технічка». Як поводишся?"
+      ], opts: [
+        ["Втрачаю інтерес і зникаю.", -2],
+        ["Відкладаю до останньої ночі.", -1],
+        ["Чекаю нагадувань від організатора.", 0],
+        ["Вмикаю дисципліну й роблю за планом.", 1],
+        ["Сприймаю рутину як нормальну ціну проєкту.", 2]
+      ]},
+      { id: "Q3", c: "persistence", prompts: [
+        "Для твоєї зони потрібна нецікава «технічка» перед стартом.",
+        "До старту треба зробити суху, але потрібну підготовку.",
+        "Потрібно закрити нудний чекліст до початку події."
+      ], opts: [
+        ["Нехай це робить хтось інший.", -2],
+        ["Зроблю абияк, аби галочка була.", -1],
+        ["Зроблю, якщо дадуть покрокову інструкцію.", 0],
+        ["Виконаю сам, хоч і без захвату.", 1],
+        ["Закрию одразу, щоб не гальмувати інших.", 2]
+      ]},
+      { id: "Q4", c: "persistence", prompts: [
+        "З’явився незручний дедлайн у вихідні.",
+        "Частину підготовки доведеться дотиснути у вихідний день.",
+        "Графік зсунувся, і дедлайн випав на незручний час."
+      ], opts: [
+        ["Відмовляюся від участі одразу.", -2],
+        ["Ігнорую і «забуваю» відповісти.", -1],
+        ["Прошу перенести без альтернатив.", 0],
+        ["Підлаштовую графік і попереджаю заздалегідь.", 1],
+        ["Вирішую питання і пропоную запасний план.", 2]
+      ]},
+      { id: "Q5", c: "persistence", prompts: [
+        "На старті стало зрозуміло, що доведеться більше вкладатися часом і силами.",
+        "Реальне навантаження виявилося вищим за очікування до старту.",
+        "Стало ясно, що підготовка вимагатиме більше зусиль."
+      ], opts: [
+        ["Виходжу з проєкту ще до старту.", -2],
+        ["Ображаюся на організаторів за «обман».", -1],
+        ["Знижую свою залученість до нуля.", 0],
+        ["Переоцінюю сили й залишаюся в рамках.", 1],
+        ["Приймаю навантаження й підтверджую готовність.", 2]
+      ]},
+      { id: "Q6", c: "persistence", prompts: [
+        "Третій раз поспіль просять виправити дрібну деталь.",
+        "Доводиться вже втретє уточнювати й правити дрібниці.",
+        "Знову просять підчистити малий нюанс у твоєму блоці."
+      ], opts: [
+        ["Кидаю все зі словами «досить».", -2],
+        ["Роблю демонстративно гірше.", -1],
+        ["Виправляю мовчки, але без ентузіазму.", 0],
+        ["Уточнюю критерій і вношу правки.", 1],
+        ["Доводжу до потрібного стандарту спокійно.", 2]
+      ]},
+      { id: "Q7", c: "persistence", prompts: [
+        "У проєкті є «мертвий сезон» без швидких оплесків і результату.",
+        "Попереду кілька тижнів очікування без помітного ефекту.",
+        "Зараз фаза тихої роботи без миттєвого відгуку."
+      ], opts: [
+        ["Мені там нічого робити, йду.", -2],
+        ["Шукаю паралельний хайп і забиваю.", -1],
+        ["Просто чекаю новин.", 0],
+        ["Тримаю базовий темп до активної фази.", 1],
+        ["Готую резерви й підтримую готовність.", 2]
+      ]},
+      { id: "Q8", c: "persistence", prompts: [
+        "Вам довелося чекати на погодження кілька днів.",
+        "Погодження затрималося на кілька днів через завантаженість.",
+        "Відповідь по задачі прийшла лише за кілька днів."
+      ], opts: [
+        ["Вважаю проєкт мертвим і виходжу.", -2],
+        ["Влаштовую публічний докір у чаті.", -1],
+        ["Нейтрально чекаю відповіді.", 0],
+        ["Нагадую коректно й готую наступний крок.", 1],
+        ["Використовую паузу на користь задачі.", 2]
+      ]},
+      { id: "Q9", c: "persistence", prompts: [
+        "Виявилося, що частина роботи — це страховка на випадок збою.",
+        "Треба зробити запасний варіант, який може не знадобитися.",
+        "Просять підготувати план Б на випадок форс-мажору."
+      ], opts: [
+        ["Марна трата часу, робити не буду.", -2],
+        ["Роблю формально на відчепись.", -1],
+        ["Роблю лише за прямою вимогою.", 0],
+        ["Закриваю базові ризики.", 1],
+        ["Роблю якісно, бо розумію ціну збою.", 2]
+      ]},
+      { id: "Q10", c: "persistence", prompts: [
+        "До старту ще місяць, а дрібниць уже більше, ніж ідей.",
+        "За місяць до події основний фокус — на дрібних узгодженнях.",
+        "На етапі підготовки переважають дрібні задачі, а не шоу."
+      ], opts: [
+        ["Це не моє, виходжу.", -2],
+        ["Починаю демотивувати інших.", -1],
+        ["Спостерігаю збоку.", 0],
+        ["Приймаю етап підготовки як норму.", 1],
+        ["Системно добиваю дрібниці до списку «готово».", 2]
+      ]},
+
+      // K2: drive (10)
+      { id: "Q11", c: "drive", prompts: [
+        "Що тебе найбільше приваблює в цьому заході?",
+        "Який головний магніт участі в події для тебе?",
+        "Заради чого тобі найцікавіше зайти в цей проєкт?"
+      ], opts: [
+        ["Тільки галочка/фото для статусу.", -2],
+        ["Можливість «подивитися, як у них».", -1],
+        ["Нейтральний цікавий досвід.", 0],
+        ["Живий процес і команда.", 1],
+        ["Сам задум і бажання вкластися в потік.", 2]
+      ]},
+      { id: "Q12", c: "drive", prompts: [
+        "Як ти зазвичай поводишся, коли навколо починається рух?",
+        "Коли команда розганяється, твоя типова роль — це:",
+        "Як ти вмикаєшся, коли проєкт набирає обертів?"
+      ], opts: [
+        ["Гальмую процес і вимагаю уваги.", -2],
+        ["Чекаю, поки мене затягнуть силоміць.", -1],
+        ["Працюю строго по списку.", 0],
+        ["Швидко підхоплюю ритм.", 1],
+        ["Підсилюю загальний темп своєю енергією.", 2]
+      ]},
+      { id: "Q13", c: "drive", prompts: [
+        "Якщо прибрати зовнішні бонуси, тобі все одно хочеться бути в проєкті?",
+        "Без піару й додаткових вигод наскільки тобі цікава сама участь?",
+        "Уяви, що бонуси зникли — що залишається з мотивації?"
+      ], opts: [
+        ["Ні, без вигоди й сенсу не піду.", -2],
+        ["Скоріше ні, швидко згасну.", -1],
+        ["Важко сказати, залежить від моменту.", 0],
+        ["Так, тема мені близька.", 1],
+        ["Так, мені справді цікаво це реалізувати.", 2]
+      ]},
+      { id: "Q14", c: "drive", prompts: [
+        "Як часто організатору доводиться «розігрівати» тебе в схожих задачах?",
+        "Наскільки тобі потрібен зовнішній поштовх для старту?",
+        "Чи часто тобі потрібні нагадування, щоб увійти в роботу?"
+      ], opts: [
+        ["Постійно, без цього не рухаюсь.", -2],
+        ["Часто, якщо немає настрою.", -1],
+        ["Іноді, на старті.", 0],
+        ["Рідко, зазвичай вмикаюся сам.", 1],
+        ["Майже ніколи — сам тримаю тонус.", 2]
+      ]},
+      { id: "Q15", c: "drive", prompts: [
+        "Твій формат присутності на майданчику:",
+        "Як ти найчастіше відчуваєш себе на подібних заходах?",
+        "Який твій природний режим під час події?"
+      ], opts: [
+        ["«Камінь», який треба пересувати.", -2],
+        ["Людина, за якою треба стежити.", -1],
+        ["Спостерігач у своїй точці.", 0],
+        ["Надійний учасник у спільному ритмі.", 1],
+        ["Джерело здорового драйву для зони.", 2]
+      ]},
+      { id: "Q16", c: "drive", prompts: [
+        "Коли з’являється вільне вікно під час підготовки:",
+        "З’явилися вільні пів дня в розкладі проєкту. Твої дії?",
+        "У графіку утворилася пауза до наступного етапу."
+      ], opts: [
+        ["Зникаю і не виходжу на зв’язок.", -2],
+        ["Скаржуся, що все затягнули.", -1],
+        ["Нічого не роблю до наступного повідомлення.", 0],
+        ["Підтягую свої хвости.", 1],
+        ["Допрацьовую деталі, щоб посилити блок.", 2]
+      ]},
+      { id: "Q17", c: "drive", prompts: [
+        "Як ти ставишся до координації з іншими учасниками?",
+        "Наскільки легко тобі синхронізуватися з сусідніми блоками?",
+        "Як проходить твоя взаємодія з командою в процесі?"
+      ], opts: [
+        ["Дратує, хочу сам по собі.", -2],
+        ["Часто конфліктую через дрібниці.", -1],
+        ["Мінімально, лише по суті.", 0],
+        ["Спокійно синхронізуюся.", 1],
+        ["Легко вбудовуюся в спільний потік.", 2]
+      ]},
+      { id: "Q18", c: "drive", prompts: [
+        "Що для тебе ознака хорошого дня в цьому проєкті?",
+        "Який день підготовки ти вважаєш вдалим?",
+        "За яким критерієм ти оцінюєш свій день у команді?"
+      ], opts: [
+        ["Коли ніхто не чіпає і можна відсидітися.", -2],
+        ["Коли вдалося мінімізувати зусилля.", -1],
+        ["Коли просто минув час.", 0],
+        ["Коли закрили заплановане.", 1],
+        ["Коли процес пішов легко і результат живий.", 2]
+      ]},
+      { id: "Q19", c: "drive", prompts: [
+        "Якщо у твоєму блоці виникла заминка, коли організатор офлайн:",
+        "Зв’язку з організатором немає кілька годин, а в задачі пауза.",
+        "Організатор не відповідає, у твоєму блоці питання."
+      ], opts: [
+        ["Стаю і чекаю, нічого не роблю.", -2],
+        ["Панікую або звинувачую інших.", -1],
+        ["Фіксую паузу й чекаю відповіді.", 0],
+        ["Шукаю 1–2 робочі варіанти.", 1],
+        ["Вирішую в межах правил і коротко інформую.", 2]
+      ]},
+      { id: "Q20", c: "drive", prompts: [
+        "Наскільки тобі комфортно бути частиною «ми», а не лише «я»?",
+        "Як ти сприймаєш спільний результат замість особистого?",
+        "Наскільки органічно тобі працювати на загальну хвилю?"
+      ], opts: [
+        ["Взагалі некомфортно, мені потрібна сцена.", -2],
+        ["Терплю лише заради власної мети.", -1],
+        ["Залежить від ролі.", 0],
+        ["Комфортно, поважаю спільний задум.", 1],
+        ["Органічно — кайфую від спільної хвилі.", 2]
+      ]},
+
+      // K3: autonomy (10)
+      { id: "Q21", c: "autonomy", prompts: [
+        "Ти придумав активність у своїй зоні. Що перевіряєш першим?",
+        "Перед запуском власної ідеї на події ти насамперед дивишся на:",
+        "З чого починаєш оцінку своєї ініціативи?"
+      ], opts: [
+        ["Чи буде це максимально помітно для мене.", -2],
+        ["Чи вистачить драйву, а наслідки — потім.", -1],
+        ["Чи вистачить часу.", 0],
+        ["Чи не заважає сусідам і таймінгу.", 1],
+        ["Безпеку, вплив на інших і відповідність атмосфері.", 2]
+      ]},
+      { id: "Q22", c: "autonomy", prompts: [
+        "Фраза «я не подумав, так вийшло» у твоєму досвіді:",
+        "Як ти ставишся до пояснення «ну я ж не подумав»?",
+        "Наскільки часто в тебе бувають дії без прорахунку наслідків?"
+      ], opts: [
+        ["Нормальний виправдувальний аргумент.", -2],
+        ["Трапляється регулярно.", -1],
+        ["Бувало рідко, як і в усіх.", 0],
+        ["Стараюся не допускати, роблю висновки.", 1],
+        ["Вважаю її сигналом слабкого планування й страхуюся.", 2]
+      ]},
+      { id: "Q23", c: "autonomy", prompts: [
+        "З тобою трапився неприємний інцидент під час заходу.",
+        "Під час події ти зіткнувся з прикрим дискомфортом чи збоєм.",
+        "Щось неприємне сталося саме з тобою на майданчику."
+      ], opts: [
+        ["Погрожую судом/скандалами й розношу всіх.", -2],
+        ["Влаштовую емоційну драму на місці.", -1],
+        ["Чекаю, поки хтось розбереться.", 0],
+        ["Фіксую факти й спокійно говорю з організатором.", 1],
+        ["Гашу конфлікт, мінімізую шкоду й даю рішення.", 2]
+      ]},
+      { id: "Q24", c: "autonomy", prompts: [
+        "Як ти залучаєш людей поруч до своєї ініціативи?",
+        "Хочеш підтягнути сусідів до своєї ідеї — як дієш?",
+        "Твій підхід до залучення інших у власну активність:"
+      ], opts: [
+        ["Тисну або ставлю в незручне становище.", -2],
+        ["Втягую в авантюри без попередження.", -1],
+        ["Не залучаю нікого.", 0],
+        ["Пропоную добровільно й зрозуміло.", 1],
+        ["Запалюю безпечною ідеєю в дусі події.", 2]
+      ]},
+      { id: "Q25", c: "autonomy", prompts: [
+        "Твоя реакція на чужу помилку, яка зачепила твій блок:",
+        "Хтось із команди помилився, і це вдарило по твоїй зоні.",
+        "Чужий промах створив проблему для твоєї роботи."
+      ], opts: [
+        ["Публічно принижую винного.", -2],
+        ["Блокую роботу й оголошую бойкот.", -1],
+        ["Просто скаржуся організатору.", 0],
+        ["Прояснюю деталі та прошу виправити.", 1],
+        ["Спочатку страхую результат, потім розбираємося.", 2]
+      ]},
+      { id: "Q26", c: "autonomy", prompts: [
+        "Наскільки ти здатний сам знайти собі корисну справу в рамках проєкту?",
+        "Як у тебе з самостійним пошуком задач без підказок?",
+        "Чи вмієш сам заповнити порожній простір у своїй зоні?"
+      ], opts: [
+        ["Взагалі не вмію без ТЗ.", -2],
+        ["Якщо вигадую — часто не туди.", -1],
+        ["Зазвичай чекаю задач.", 0],
+        ["Знаходжу потрібні дрібниці сам.", 1],
+        ["Проактивно закриваю прогалини в рамках концепції.", 2]
+      ]},
+      { id: "Q27", c: "autonomy", prompts: [
+        "Яке ставлення до правил безпеки та обмежень майданчика?",
+        "Як ти ставишся до регламентів і безпеки на локації?",
+        "Обмеження майданчика для тебе — це:"
+      ], opts: [
+        ["Правила — для слабаків.", -2],
+        ["Обходжу, якщо заважають.", -1],
+        ["Виконую, коли контролюють.", 0],
+        ["Дотримуюся більшості.", 1],
+        ["Дотримуюся свідомо й пояснюю іншим сенс.", 2]
+      ]},
+      { id: "Q28", c: "autonomy", prompts: [
+        "Якщо через твою дію хтось інший отримав проблему:",
+        "Твій крок випадково створив труднощі іншому учаснику.",
+        "Вийшло так, що через тебе постраждала чужа зона."
+      ], opts: [
+        ["Заперечую і звинувачую потерпілого.", -2],
+        ["Ховаюся й уникаю розмови.", -1],
+        ["Вибачаюся формально.", 0],
+        ["Визнаю частку й допомагаю виправити.", 1],
+        ["Беру відповідальність одразу й усуваю наслідки.", 2]
+      ]},
+      { id: "Q29", c: "autonomy", prompts: [
+        "У минулому проєкті організатори «облажалися». Як ти про це розповідаєш?",
+        "Як ти зазвичай описуєш провали минулих організаторів?",
+        "Згадуючи невдалий івент у минулому, ти робиш акцент на:"
+      ], opts: [
+        ["«Вони неадеквати й нелюди, хай горять».", -2],
+        ["Емоційний потік образ і ярликів.", -1],
+        ["Коротко: були збої.", 0],
+        ["Фактах і де саме просіла координація.", 1],
+        ["Різниці між помилками системи та висновками.", 2]
+      ]},
+      { id: "Q30", c: "autonomy", prompts: [
+        "Твоя межа «креативу» на заході:",
+        "Де для тебе зупиняється творча свобода на події?",
+        "Як ти обмежуєш власну імпровізацію?"
+      ], opts: [
+        ["Немає меж — головне шоу.", -2],
+        ["Поки не спіймають.", -1],
+        ["У межах мого столу/точки.", 0],
+        ["У межах правил і таймінгу.", 1],
+        ["Смілива ідея, що підсилює атмосферу й безпеку.", 2]
+      ]},
+
+      // K4: alignment (10)
+      { id: "Q31", c: "alignment", prompts: [
+        "Організатор сказав жорстке «ні» твоїй ідеї без довгих пояснень.",
+        "Твою пропозицію відхилили прямо й без дискусії. Твоя реакція?",
+        "На твою ідею прилетіло категоричне «ні» від команди."
+      ], opts: [
+        ["Все одно зроблю по-своєму.", -2],
+        ["Ображаюся і починаю саботувати.", -1],
+        ["Мовчки відходжу від справ.", 0],
+        ["Приймаю рішення й перемикаюся.", 1],
+        ["«Добре, організаторам видніше; що далі?»", 2]
+      ]},
+      { id: "Q32", c: "alignment", prompts: [
+        "Твою пропозицію відхилили через формат проєкту.",
+        "Ідея класна, але не вписується в формат події. Що робиш?",
+        "Задум не пройшов через рамки концепції."
+      ], opts: [
+        ["Доводжу, що організатори нічого не розуміють.", -2],
+        ["Налаштовую інших проти рішення.", -1],
+        ["Залишаю як є, але без інтересу.", 0],
+        ["Адаптую ідею під рамки.", 1],
+        ["Відпускаю зайве й даю варіант у межах задуму.", 2]
+      ]},
+      { id: "Q33", c: "alignment", prompts: [
+        "Де проходить межа, коли ти ОБОВ’ЯЗКОВО узгоджуєш дію з організатором?",
+        "Які рішення ти ніколи не приймаєш сам без погодження?",
+        "Коли для тебе обов’язковий дзвінок організатору?"
+      ], opts: [
+        ["Ніде, я сам вирішую.", -2],
+        ["Коли вже не викрутитися.", -1],
+        ["Коли стосується грошей.", 0],
+        ["Коли зачіпає інших людей і графік.", 1],
+        ["Концепція, безпека, бюджет і чужі зони.", 2]
+      ]},
+      { id: "Q34", c: "alignment", prompts: [
+        "Як ти реагуєш на «заборонено» в конкретному блоці?",
+        "У твоєму блоці є чітка заборона. Як ти її сприймаєш?",
+        "Пряме «заборонено» від організаторів викликає в тебе:"
+      ], opts: [
+        ["Сприймаю як особистий виклик.", -2],
+        ["Шукаю лазівку в обхід.", -1],
+        ["Приймаю, але з роздратуванням.", 0],
+        ["Дотримуюся заборони.", 1],
+        ["Спокійне прийняття й фокус на дозволеному.", 2]
+      ]},
+      { id: "Q35", c: "alignment", prompts: [
+        "Якщо твоя ідея класна, але руйнує загальний таймінг:",
+        "Ідея сильна, але ламає розклад усієї події.",
+        "Твій блок забирає час у ключової частини заходу."
+      ], opts: [
+        ["Запускаю все одно — хай підлаштовуються.", -2],
+        ["Тягну до останнього, щоб «дотиснути».", -1],
+        ["Віддаю рішення на розсуд інших.", 0],
+        ["Готовий скоротити або прибрати.", 1],
+        ["Сам знімаю її заради цілісності заходу.", 2]
+      ]},
+      { id: "Q36", c: "alignment", prompts: [
+        "Принцип «сперечайся, але після рішення — виконуй» для тебе:",
+        "Як ти ставишся до правила: аргументуй, але після «ні» — дій у рамках?",
+        "Підхід «обговорили й зафіксували фінальне рішення» — це:"
+      ], opts: [
+        ["Неприйнятний, я не підкоряюся.", -2],
+        ["На словах згоден, на ділі — ні.", -1],
+        ["Працює лише частково.", 0],
+        ["Здебільшого підтримую.", 1],
+        ["Базове правило командної роботи.", 2]
+      ]},
+      { id: "Q37", c: "alignment", prompts: [
+        "Коли ти бачиш рішення керівництва, з яким не згоден:",
+        "Організатор ухвалив вибір, який ти вважаєш хибним.",
+        "Не збігаєшся з фінальним рішенням щодо проєкту."
+      ], opts: [
+        ["Саботую в тихому режимі.", -2],
+        ["Критикую за спиною.", -1],
+        ["Просто ігнорую.", 0],
+        ["Коротко висловлюю ризик і приймаю вибір.", 1],
+        ["Аргументую один раз, після «ні» вкладаюся.", 2]
+      ]},
+      { id: "Q38", c: "alignment", prompts: [
+        "Що для тебе пріоритетніше: твоє авторство чи цілісність проєкту?",
+        "Коли виникає вибір між авторським акцентом і загальним задумом:",
+        "У конфлікті «моя ідея» vs «цілісність події» перемагає:"
+      ], opts: [
+        ["Тільки моє авторство.", -2],
+        ["Авторство важливіше за чужі рамки.", -1],
+        ["Залежить від настрою.", 0],
+        ["Баланс, але без шкоди проєкту.", 1],
+        ["Цілісність проєкту — авторство вторинне.", 2]
+      ]},
+      { id: "Q39", c: "alignment", prompts: [
+        "Організатор попросив прибрати твій улюблений елемент за 2 дні до старту.",
+        "За 48 годин до події просять зняти твій улюблений шматок.",
+        "Перед самим стартом довелося прибрати важливий для тебе елемент."
+      ], opts: [
+        ["Зриваю участь зі скандалом.", -2],
+        ["Роблю вигляд, що прибрав, але залишаю.", -1],
+        ["Прибираю, але повністю вимикаюся.", 0],
+        ["Знімаю елемент і закриваю блок.", 1],
+        ["Приймаю без драми й швидко перебудовую.", 2]
+      ]},
+      { id: "Q40", c: "alignment", prompts: [
+        "Як ти ставишся до ієрархії рішень у проекті?",
+        "Наявність єдиного центру фінальних рішень у команді — це:",
+        "Твоє ставлення до розподілу прав на фінальне слово:"
+      ], opts: [
+        ["Вона зайва, всі мають бути рівні.", -2],
+        ["Визнаю лише формально.", -1],
+        ["Нейтрально.", 0],
+        ["Розумію, що на заході має бути центр рішень.", 1],
+        ["Поважаю відповідальність організатора за фінал.", 2]
+      ]}
+    ];
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    const state = {
+      phase: "firstName", // firstName | lastName | phone | question | done
+      candidate: { firstName: "", lastName: "", phone: "" },
+      questions: [],
+      qIndex: 0,
+      answers: {},
+      typing: false,
+      skipTyping: false,
+      activeOptButtons: [],
+      seed: Math.random().toString(36).slice(2, 8)
+    };
+
+    const chatEl = document.getElementById("chat");
+    const inputEl = document.getElementById("cmdInput");
+    const sendEl = document.getElementById("cmdSend");
+    const statusEl = document.getElementById("statusTag");
+    const copyBtn = document.getElementById("copyLinkBtn");
+
+    function scrollBottom() {
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function configureInput() {
+      if (state.phase === "phone") {
+        inputEl.setAttribute("inputmode", "tel");
+        inputEl.placeholder = "+380...";
+      } else if (state.phase === "question") {
+        inputEl.setAttribute("inputmode", "numeric");
+        inputEl.placeholder = "Введіть цифру 1-5 або тапніть варіант...";
+      } else {
+        inputEl.setAttribute("inputmode", "text");
+        inputEl.placeholder = "Введіть відповідь...";
+      }
+    }
+
+    function setInputEnabled(enabled) {
+      inputEl.disabled = !enabled;
+      sendEl.disabled = !enabled;
+      configureInput();
+    }
+
+    function addUserMessage(text) {
+      const msg = document.createElement("div");
+      msg.className = "msg user";
+      msg.innerHTML = `<div class="meta">[USER]</div>`;
+      const body = document.createElement("div");
+      body.textContent = text;
+      msg.appendChild(body);
+      chatEl.appendChild(msg);
+      scrollBottom();
+    }
+
+    function addSysMessage(text, isErr = false) {
+      const msg = document.createElement("div");
+      msg.className = `msg sys${isErr ? " err" : ""}`;
+      msg.innerHTML = `<div class="meta">[ROBCO_SYS]</div>`;
+      const body = document.createElement("div");
+      body.textContent = text;
+      msg.appendChild(body);
+      chatEl.appendChild(msg);
+      scrollBottom();
+      return { msg, body };
+    }
+
+    function typeInto(el, text) {
+      return new Promise((resolve) => {
+        state.typing = true;
+        state.skipTyping = false;
+        setInputEnabled(false);
+        let i = 0;
+
+        const timer = setInterval(() => {
+          if (state.skipTyping) {
+            el.textContent = text;
+            clearInterval(timer);
+            state.typing = false;
+            setInputEnabled(true);
+            scrollBottom();
+            resolve();
+            return;
+          }
+          el.textContent += text.charAt(i);
+          i++;
+          scrollBottom();
+          if (i >= text.length) {
+            clearInterval(timer);
+            state.typing = false;
+            setInputEnabled(true);
+            resolve();
+          }
+        }, TYPE_DELAY);
+      });
+    }
+
+    // Тап по чату миттєво завершує анімацію друку
+    chatEl.addEventListener("click", () => {
+      if (state.typing) state.skipTyping = true;
+    });
+
+    function buildSessionQuestions() {
+      return shuffle(QUESTION_BANK).map((q) => {
+        const prompt = q.prompts[Math.floor(Math.random() * q.prompts.length)];
+        const opts = shuffle(q.opts.map(([text, score]) => ({ text, score })));
+        return { id: q.id, criterion: q.c, prompt, opts };
+      });
+    }
+
+    function scoreToPercent(sum, count) {
+      const max = count * 2;
+      return Math.round(((sum + max) / (max * 2)) * 100);
+    }
+
+    function getRecommendation(pct) {
+      if (pct >= 80) return "Брати в основну команду / ключові ролі (можна давати автономність).";
+      if (pct >= 60) return "Брати в проєкт із чіткими рамками та контролем ключових точок.";
+      if (pct >= 40) return "Лише на вузьку задачу під наглядом (або в резерв).";
+      return "Не брати в цей проєкт (високий ризик зриву, драм або саботажу).";
+    }
+
+    async function sendReportToOrganizer() {
+      const byCriterion = { persistence: 0, drive: 0, autonomy: 0, alignment: 0 };
+      let totalScore = 0;
+
+      const details = state.questions.map((q, idx) => {
+        const ans = state.answers[q.id];
+        totalScore += ans.score;
+        byCriterion[q.criterion] += ans.score;
+        return `${idx + 1}. [${q.id}/${q.criterion}] ${q.prompt} -> "${ans.text}" (${ans.score >= 0 ? "+" : ""}${ans.score})`;
+      });
+
+      const totalPct = scoreToPercent(totalScore, state.questions.length);
+      const breakdown = Object.entries(byCriterion).map(([k, s]) => ({
+        criterion: CRITERIA_NAMES[k],
+        score: s,
+        percent: scoreToPercent(s, 10)
+      }));
+
+      const payload = {
+        candidate_name: `${state.candidate.lastName} ${state.candidate.firstName}`,
+        phone: state.candidate.phone,
+        total_score: totalScore,
+        total_percent: `${totalPct}%`,
+        recommendation: getRecommendation(totalPct),
+        breakdown: breakdown.map(b => `${b.criterion}: ${b.percent}% (${b.score})`).join(" | "),
+        answers_log: details.join("\n"),
+        submitted_at: new Date().toISOString()
+      };
+
+      if (FORMSPREE_ENDPOINT) {
+        try {
+          await fetch(FORMSPREE_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          return;
+        } catch (e) {
+          console.error("Formspree error:", e);
+        }
+      }
+
+      const subject = encodeURIComponent(`Результат тесту: ${payload.candidate_name} (${payload.total_percent})`);
+      const body = encodeURIComponent(
+        `Кандидат: ${payload.candidate_name}\nТелефон: ${payload.phone}\nРезультат: ${payload.total_percent} (${payload.total_score})\nРекомендація: ${payload.recommendation}\n\nКритерії:\n${payload.breakdown}\n\nВідповіді:\n${payload.answers_log}`
+      );
+      window.open(`mailto:${FALLBACK_EMAIL}?subject=${subject}&body=${body}`, "_blank");
+    }
+
+    function disableActiveButtons() {
+      state.activeOptButtons.forEach(btn => { btn.disabled = true; });
+      state.activeOptButtons = [];
+    }
+
+    async function handleAnswer(num) {
+      if (state.phase !== "question" || state.typing) return;
+      const q = state.questions[state.qIndex];
+      if (!Number.isInteger(num) || num < 1 || num > q.opts.length) {
+        addSysMessage("ПОМИЛКА: введіть лише цифру від 1 до 5.", true);
+        return;
+      }
+
+      disableActiveButtons();
+      const picked = q.opts[num - 1];
+      addUserMessage(`${num}. ${picked.text}`);
+      state.answers[q.id] = { text: picked.text, score: picked.score, criterion: q.criterion };
+
+      if (state.qIndex < state.questions.length - 1) {
+        state.qIndex++;
+        await askQuestion(state.qIndex);
+      } else {
+        state.phase = "done";
+        statusEl.textContent = "ЗАВЕРШЕНО";
+        setInputEnabled(false);
+        const { body } = addSysMessage("");
+        await typeInto(body, "Дякуємо, що приділили час нашому опитуванню. Це дуже важливо для нас");
+        setInputEnabled(false);
+        await sendReportToOrganizer();
+      }
+    }
+
+    async function askQuestion(index) {
+      const q = state.questions[index];
+      const total = state.questions.length;
+      statusEl.textContent = `ПИТАННЯ ${index + 1} / ${total}`;
+
+      const { msg, body } = addSysMessage("");
+      await typeInto(body, `[${index + 1}/${total}] ${q.prompt}`);
+
+      const optsWrap = document.createElement("div");
+      optsWrap.className = "opts";
+      q.opts.forEach((o, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "opt-btn";
+        btn.textContent = `${i + 1}. ${o.text}`;
+        btn.onclick = () => handleAnswer(i + 1);
+        optsWrap.appendChild(btn);
+        state.activeOptButtons.push(btn);
+      });
+      msg.appendChild(optsWrap);
+
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = "Тапніть варіант або введіть лише номер (1-5) нижче.";
+      msg.appendChild(hint);
+
+      scrollBottom();
+    }
+
+    async function boot() {
+      const { body } = addSysMessage("");
+      await typeInto(body, "Ініціалізація каналу... OK.\nВведіть ваше ІМ'Я:");
+      statusEl.textContent = "ОЧІКУЄТЬСЯ ІМ'Я";
+    }
+
+    copyBtn.addEventListener("click", async () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("invite", state.seed);
+      await navigator.clipboard.writeText(url.toString());
+      copyBtn.textContent = "СКОПІЙОВАНО";
+      setTimeout(() => { copyBtn.textContent = "ПОСИЛАННЯ"; }, 1800);
+    });
+
+    document.getElementById("cmdForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (state.typing || state.phase === "done") return;
+
+      const raw = inputEl.value.trim();
+      inputEl.value = "";
+      if (!raw) return;
+
+      if (state.phase === "firstName") {
+        addUserMessage(raw);
+        state.candidate.firstName = raw;
+        state.phase = "lastName";
+        statusEl.textContent = "ОЧІКУЄТЬСЯ ПРІЗВИЩЕ";
+        const { body } = addSysMessage("");
+        await typeInto(body, "Введіть ваше ПРІЗВИЩЕ:");
+        return;
+      }
+
+      if (state.phase === "lastName") {
+        addUserMessage(raw);
+        state.candidate.lastName = raw;
+        state.phase = "phone";
+        statusEl.textContent = "ОЧІКУЄТЬСЯ НОМЕР";
+        const { body } = addSysMessage("");
+        await typeInto(body, "Введіть ваш КОНТАКТНИЙ НОМЕР ТЕЛЕФОНУ:");
+        return;
+      }
+
+      if (state.phase === "phone") {
+        addUserMessage(raw);
+        if (raw.length < 7) {
+          addSysMessage("ПОМИЛКА: некоректний номер телефону. Спробуйте ще раз.", true);
+          return;
+        }
+        state.candidate.phone = raw;
+        state.questions = buildSessionQuestions();
+        state.qIndex = 0;
+        state.answers = {};
+        state.phase = "question";
+        await askQuestion(0);
+        return;
+      }
+
+      if (state.phase === "question") {
+        await handleAnswer(Number(raw));
+      }
+    });
+
+    boot();
+  </script>
+</body>
+</html>
