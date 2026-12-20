@@ -1,9 +1,9 @@
- <!doctype html>
+<!doctype html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>VAULT-TEC_assistant // tty1</title>
+  <title>VAULT-TEC_assistant</title>
   <style>
     :root {
       --bg: #040805;
@@ -95,7 +95,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      text-align: right;
+      text-align: left;
       white-space: pre-wrap;
       word-break: break-word;
       font-size: 15px;
@@ -104,10 +104,10 @@
     }
 
     .line.sys { color: var(--fg); }
+    .line.ans { color: var(--fg-bright); margin-top: 2px; margin-bottom: 10px; }
     .line.ps1 { color: var(--fg-dim); font-size: 12px; margin-top: 4px; }
-    .line.cmd { color: var(--fg-bright); }
     .line.err { color: var(--err); text-shadow: none; }
-    .line.final { color: var(--fg-bright); padding-top: 28px; font-size: 18px; }
+    .line.final { color: var(--fg-bright); padding-top: 20px; font-size: 18px; }
 
     .input-bar {
       display: flex;
@@ -135,7 +135,7 @@
       color: var(--fg-bright);
       font-family: inherit;
       font-size: 16px;
-      text-align: right;
+      text-align: left;
       text-shadow: var(--glow);
     }
 
@@ -159,7 +159,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <span>VAULT-TEC_assistant@linux:~/survey</span>
+      <span id="topHost">VAULT-TEC_assistant</span>
       <span class="status" id="statusTag">tty1</span>
       <button type="button" class="share-btn" id="copyLinkBtn">URL</button>
     </header>
@@ -167,7 +167,7 @@
     <main class="tty" id="tty" aria-live="polite"></main>
 
     <form class="input-bar" id="cmdForm">
-      <span class="ps1-input" id="ps1Input">$</span>
+      <span class="ps1-input" id="ps1Input">VAULT-TEC_assistant</span>
       <input
         id="cmdInput"
         type="text"
@@ -183,7 +183,7 @@
   <script>
     // Встав свій endpoint Formspree: https://formspree.io/f/xxxxxx
     const FORMSPREE_ENDPOINT = "https://formspree.io/f/maejpnpo";
-    const FALLBACK_EMAIL = "orangecloub@gmail.com";
+    const FALLBACK_EMAIL = "your-email@example.com";
 
     // Повільніша імітація друку (мс на символ)
     const TYPE_DELAY = 30;
@@ -622,11 +622,21 @@
     const inputEl = document.getElementById("cmdInput");
     const sendEl = document.getElementById("cmdSend");
     const statusEl = document.getElementById("statusTag");
+    const topHostEl = document.getElementById("topHost");
     const ps1InputEl = document.getElementById("ps1Input");
     const copyBtn = document.getElementById("copyLinkBtn");
+    const cmdFormEl = document.getElementById("cmdForm");
 
-    function clearTty() {
-      ttyEl.innerHTML = "";
+    let activeTyping = null;
+
+    function buildNickname() {
+      return `${state.candidate.firstName} ${state.candidate.lastName}`.trim();
+    }
+
+    function updateHeaderHost() {
+      topHostEl.textContent = (state.candidate.firstName && state.candidate.lastName)
+        ? buildNickname()
+        : "VAULT-TEC_assistant";
     }
 
     function addLine(text, cls = "sys") {
@@ -639,15 +649,18 @@
     }
 
     function configureInput() {
+      const nick = (state.candidate.firstName && state.candidate.lastName)
+        ? buildNickname()
+        : "VAULT-TEC_assistant";
+
+      ps1InputEl.textContent = nick;
+
       if (state.phase === "phone") {
         inputEl.setAttribute("inputmode", "tel");
-        ps1InputEl.textContent = "phone$";
       } else if (state.phase === "question") {
         inputEl.setAttribute("inputmode", "numeric");
-        ps1InputEl.textContent = "opt[1-5]$";
       } else {
         inputEl.setAttribute("inputmode", "text");
-        ps1InputEl.textContent = "tty1$";
       }
     }
 
@@ -662,31 +675,87 @@
       return new Promise((resolve) => {
         state.typing = true;
         setInputEnabled(false);
+
         let idx = 0;
+        let timer = null;
+        let nextTimer = null;
+        let currentEl = null;
+        let currentText = "";
+        let finished = false;
+
+        function cleanupTimers() {
+          if (timer) {
+            clearInterval(timer);
+            timer = null;
+          }
+          if (nextTimer) {
+            clearTimeout(nextTimer);
+            nextTimer = null;
+          }
+        }
+
+        function finishNow() {
+          if (finished) return;
+          finished = true;
+          cleanupTimers();
+          activeTyping = null;
+
+          if (currentEl) {
+            currentEl.textContent = currentText;
+          }
+
+          for (let j = idx + 1; j < items.length; j++) {
+            addLine(items[j].text, items[j].cls);
+          }
+
+          ttyEl.scrollTop = ttyEl.scrollHeight;
+          state.typing = false;
+          setInputEnabled(true);
+          resolve();
+        }
+
+        activeTyping = { finishNow };
 
         function next() {
+          if (finished) return;
           if (idx >= items.length) {
+            finished = true;
+            cleanupTimers();
+            activeTyping = null;
             state.typing = false;
             setInputEnabled(true);
             resolve();
             return;
           }
+
           const { text, cls } = items[idx];
-          const el = addLine("", cls);
+          currentText = text;
+          currentEl = addLine("", cls);
           let i = 0;
-          const timer = setInterval(() => {
-            el.textContent += text.charAt(i);
+
+          timer = setInterval(() => {
+            if (finished) return;
+            currentEl.textContent += text.charAt(i);
             ttyEl.scrollTop = ttyEl.scrollHeight;
             i++;
             if (i >= text.length) {
               clearInterval(timer);
+              timer = null;
               idx++;
-              setTimeout(next, 140);
+              nextTimer = setTimeout(next, 140);
             }
           }, TYPE_DELAY);
         }
+
         next();
       });
+    }
+
+    function skipTypingIfActive(e) {
+      if (!state.typing || !activeTyping) return false;
+      if (e) e.preventDefault();
+      activeTyping.finishNow();
+      return true;
     }
 
     function buildSessionQuestions() {
@@ -749,14 +818,12 @@
     }
 
     async function askQuestion(index) {
-      clearTty();
       const q = state.questions[index];
       const total = state.questions.length;
       statusEl.textContent = `${index + 1}/${total}`;
 
       const items = [
-        { text: "VAULT-TEC_assistant@tty1:~$", cls: "ps1" },
-        { text: q.prompt, cls: "sys" },
+        { text: `VAULT-TEC_assistant: ${q.prompt}`, cls: "sys" },
         ...q.opts.map((o, i) => ({ text: `${i + 1}. ${o.text}`, cls: "sys" })),
         { text: "Введіть лише номер варіанта відповіді (1-5) та натисніть Enter.", cls: "ps1" }
       ];
@@ -764,13 +831,29 @@
     }
 
     async function boot() {
-      clearTty();
       statusEl.textContent = "auth";
+      updateHeaderHost();
       await typeLines([
-        { text: "VAULT-TEC_assistant@tty1:~$", cls: "ps1" },
-        { text: "Введіть ваше ІМ'Я:", cls: "sys" }
+        { text: "VAULT-TEC_assistant: Введіть ваше ІМ'Я:", cls: "sys" }
       ]);
     }
+
+    ttyEl.addEventListener("pointerdown", (e) => {
+      skipTypingIfActive(e);
+    });
+
+    cmdFormEl.addEventListener("pointerdown", (e) => {
+      if (state.typing) {
+        skipTypingIfActive(e);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!state.typing) return;
+      if (e.key === "Enter" || e.code === "Space" || e.key === " ") {
+        skipTypingIfActive(e);
+      }
+    });
 
     copyBtn.addEventListener("click", async () => {
       const url = new URL(window.location.href);
@@ -780,7 +863,8 @@
       setTimeout(() => { copyBtn.textContent = "URL"; }, 1500);
     });
 
-    document.getElementById("cmdForm").addEventListener("submit", async (e) => {
+    cmdFormEl.addEventListener("submit", async (e) => {
+      if (skipTypingIfActive(e)) return;
       e.preventDefault();
       if (state.typing || state.phase === "done") return;
 
@@ -790,22 +874,21 @@
 
       if (state.phase === "firstName") {
         state.candidate.firstName = raw;
+        addLine(`${buildNickname()}: ${raw}`, "ans");
         state.phase = "lastName";
-        clearTty();
         await typeLines([
-          { text: "VAULT-TEC_assistant@tty1:~$", cls: "ps1" },
-          { text: "Введіть ваше ПРІЗВИЩЕ:", cls: "sys" }
+          { text: "VAULT-TEC_assistant: Введіть ваше ПРІЗВИЩЕ:", cls: "sys" }
         ]);
         return;
       }
 
       if (state.phase === "lastName") {
         state.candidate.lastName = raw;
+        addLine(`${buildNickname()}: ${raw}`, "ans");
         state.phase = "phone";
-        clearTty();
+        updateHeaderHost();
         await typeLines([
-          { text: "VAULT-TEC_assistant@tty1:~$", cls: "ps1" },
-          { text: "Введіть ваш КОНТАКТНИЙ НОМЕР ТЕЛЕФОНУ:", cls: "sys" }
+          { text: "VAULT-TEC_assistant: Введіть ваш КОНТАКТНИЙ НОМЕР ТЕЛЕФОНУ:", cls: "sys" }
         ]);
         return;
       }
@@ -816,6 +899,7 @@
           return;
         }
         state.candidate.phone = raw;
+        addLine(`${buildNickname()}: ${raw}`, "ans");
         state.questions = buildSessionQuestions();
         state.qIndex = 0;
         state.sums = { persistence: 0, drive: 0, autonomy: 0, alignment: 0 };
@@ -833,9 +917,10 @@
           return;
         }
 
-        const score = q.opts[num - 1].score;
-        state.sums[q.criterion] += score;
-        state.totalSum += score;
+        const picked = q.opts[num - 1];
+        addLine(`${buildNickname()}: ${num}. ${picked.text}`, "ans");
+        state.sums[q.criterion] += picked.score;
+        state.totalSum += picked.score;
 
         if (state.qIndex < state.questions.length - 1) {
           state.qIndex++;
@@ -843,9 +928,7 @@
         } else {
           state.phase = "done";
           statusEl.textContent = "done";
-          clearTty();
           await typeLines([
-            { text: "VAULT-TEC_assistant@tty1:~$", cls: "ps1" },
             { text: "Дякуємо, що приділили час нашому опитуванню. Це дуже важливо для нас", cls: "final" }
           ]);
           setInputEnabled(false);
